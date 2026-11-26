@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cómo hicimos el mapa de colores</title>
+<style>
+:root{
+  color-scheme: light;
+  --fondo:#f7f5f0; --superficie:#ffffff; --borde:#e2ddd3;
+  --texto:#1d1b18; --texto2:#5e5850; --texto3:#8a8378;
+  --codigo:#f0ece4; --acento:#b4471a; --mapa-fondo:#e6e2da;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --fondo:#151413; --superficie:#1e1d1b; --borde:#34312d;
+    --texto:#eeeae4; --texto2:#aaa399; --texto3:#7d776e;
+    --codigo:#262421; --acento:#f08a5a; --mapa-fondo:#34312d;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --fondo:#151413; --superficie:#1e1d1b; --borde:#34312d;
+  --texto:#eeeae4; --texto2:#aaa399; --texto3:#7d776e;
+  --codigo:#262421; --acento:#f08a5a; --mapa-fondo:#34312d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);
+  font:17px/1.6 Georgia,"Times New Roman",serif;padding:0 16px}
+.hoja{max-width:760px;margin:0 auto;padding-block:40px 80px}
+h1,h2,h3,.sans{font-family:"Helvetica Neue",Arial,sans-serif}
+h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.1;margin:0 0 .3em;letter-spacing:-.02em}
+.bajada{font-size:1.1rem;color:var(--texto2);margin:0 0 1.5rem}
+.volver{font:14px "Helvetica Neue",Arial,sans-serif}
+h2{font-size:1.35rem;margin:3rem 0 .5rem}
+.paso{font:600 12.5px "Helvetica Neue",Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--texto3);margin-top:3rem}
+.paso + h2{margin-top:.3rem}
+p{margin:.6em 0}
+ol,ul{padding-left:1.3em} li{margin:.4em 0}
+code{font:14px/1.4 ui-monospace,"DejaVu Sans Mono",monospace;background:var(--codigo);padding:1px 5px;border-radius:4px}
+pre{background:var(--codigo);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13.5px/1.5 ui-monospace,"DejaVu Sans Mono",monospace}
+pre code{background:none;padding:0}
+.tabla{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font:14.5px/1.45 "Helvetica Neue",Arial,sans-serif}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--borde);vertical-align:top}
+th{color:var(--texto2);font-weight:600}
+.tarjeta{background:var(--superficie);border:1px solid var(--borde);border-radius:10px;padding:16px 18px;margin:1.3rem 0}
+.tarjeta h3{font-size:15px;margin:0 0 8px}
+.nota{font:13px/1.45 "Helvetica Neue",Arial,sans-serif;color:var(--texto3);margin:8px 0 0}
+.flujo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:14px/1.3 "Helvetica Neue",Arial,sans-serif;margin:1rem 0}
+.flujo span{background:var(--superficie);border:1px solid var(--borde);border-radius:8px;padding:8px 10px}
+.flujo b{color:var(--texto3);font-weight:400}
+.muestras{display:flex;flex-wrap:wrap;gap:10px;margin:.6rem 0}
+.muestra{display:flex;align-items:center;gap:8px;font:13.5px "Helvetica Neue",Arial,sans-serif;color:var(--texto2)}
+.muestra i{display:inline-block;width:28px;height:20px;border-radius:4px;border:1px solid var(--borde)}
+.escala{height:16px;border-radius:8px;margin:6px 0 2px}
+.escala-rotulos{display:flex;justify-content:space-between;font:12.5px "Helvetica Neue",Arial,sans-serif;color:var(--texto3)}
+.demo{display:grid;grid-template-columns:auto 1fr;gap:14px 18px;align-items:center;font:14.5px "Helvetica Neue",Arial,sans-serif}
+@media (max-width:560px){.demo{grid-template-columns:1fr}}
+.demo svg{width:130px;height:auto}
+.demo input{width:100%}
+.demo output{font-weight:700}
+.pie{margin-top:4rem;border-top:1px solid var(--borde);padding-top:1rem;font:13px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--texto3)}
+a{color:var(--acento)}
+</style>
+</head>
+<body>
+<div class="hoja">
+
+<p class="volver"><a href="index.html">← Volver a «Los combos de Medellín»</a></p>
+<h1>Cómo hicimos el mapa de colores</h1>
+<p class="bajada">El mapa de Medellín del informe no es una imagen: la página lo dibuja con formas vectoriales a partir de datos públicos.
+Acá contamos cómo, para que cualquiera pueda revisarlo o hacer uno parecido.</p>
+
+<div class="flujo" aria-label="Los tres pasos">
+  <span>Contornos de comunas y barrios</span><b>→</b>
+  <span>Números de la encuesta por barrio</span><b>→</b>
+  <span>Un color calculado para cada barrio</span>
+</div>
+
+<!-- ============ PASO 1 ============ -->
+<p class="paso">Paso 1</p>
+<h2>Las formas: de dónde salen los contornos</h2>
+<p>Usamos dos archivos de límites, con las coordenadas en latitud y longitud:</p>
+<div class="tabla"><table>
+  <tr><th>Capa</th><th>Fuente</th><th>Para qué sirve</th></tr>
+  <tr><td><b>16 comunas</b></td><td>Alcaldía de Medellín, capa «Límite Comuna Corregimiento»
+    (en <a href="https://gist.github.com/davixcky/ade2468ed713364fd5876a16305608b4">esta copia pública</a>)</td><td>Los bordes gruesos y los números</td></tr>
+  <tr><td><b>232 barrios</b></td><td>El paquete de datos de los autores del estudio
+    (<a href="https://zenodo.org/records/10909964">Zenodo, registro 10909964</a>)</td><td>Los barrios que se pintan</td></tr>
+</table></div>
+
+<p>Un programa los convierte en dibujos en cuatro pasos:</p>
+<ol>
+  <li><b>Lee el formato <i>shapefile</i></b>, el más común para mapas. Por dentro, cada barrio es una lista de puntos (longitud, latitud).</li>
+  <li><b>Pasa los grados a píxeles.</b> Lejos del ecuador, un grado de longitud mide menos que uno de latitud, así que la longitud
+  se multiplica por el coseno de la latitud. Medellín está a unos 6° al norte, así que ese número es 0,994: casi no cambia nada.
+  Después se escala todo a 600 píxeles de ancho.</li>
+  <li><b>Simplifica los bordes</b> con el algoritmo de Douglas-Peucker: saca cada punto que no mueva el contorno más de medio píxel.
+  El mapa pasa a pesar unos 140 KB en vez de varios megas, y a simple vista se ve igual.</li>
+  <li><b>Escribe cada barrio como un trazado SVG</b>, que es el lenguaje de dibujo que entienden los navegadores:</li>
+</ol>
+<pre><code>M 120.5,340.2  L 121.0,338.7  L 124.3,337.9  …  Z</code></pre>
+<p class="nota">Se lee «andá a este punto (M), trazá una línea hasta este otro (L)… y cerrá la figura (Z)».</p>
+
+<!-- ============ PASO 2 ============ -->
+<p class="paso">Paso 2</p>
+<h2>Los datos: qué número le toca a cada barrio</h2>
+<p>Cada forma se cruza con la encuesta de 2019 usando el código del barrio. Por ejemplo, <code>000002</code> es Aldea Pablo VI,
+en la comuna 1. De la encuesta tomamos tres números:</p>
+<ul>
+  <li><b>Gobierno del Estado</b>: de 0 a 1, cuánto interviene el Estado, según los vecinos, en 17 problemas comunes
+  (una pelea, un robo, una deuda, ruidos…).</li>
+  <li><b>Gobierno del combo</b>: lo mismo, para el combo.</li>
+  <li><b>La diferencia</b> = Estado − combo. Si es positiva, responde más el Estado; si es negativa, el combo.</li>
+</ul>
+<p>Los contornos y los números quedan juntos en un archivo de datos (<code>mapa.json</code>) que va <b>dentro</b> de la página.
+Por eso el mapa funciona sin conexión y no depende de ningún servicio externo.</p>
+
+<!-- ============ PASO 3 ============ -->
+<p class="paso">Paso 3</p>
+<h2>Los colores: cómo se calcula cada uno</h2>
+<p>El color no se elige a mano. La página lo calcula para cada barrio <b>mezclando dos colores</b> en la proporción que indica su número.</p>
+
+<div class="tarjeta">
+  <h3 class="sans">Vista «El Estado o el combo»: dos colores con un gris en el medio</h3>
+  <div class="escala" id="escala-rel"></div>
+  <div class="escala-rotulos"><span>−0,40 o menos: mucho más el combo</span><span>0: empatan</span><span>+0,40 o más: mucho más el Estado</span></div>
+  <p class="nota">Un barrio con +0,20 queda a mitad de camino entre el gris y el azul: se promedian, canal por canal,
+  las cantidades de rojo, verde y azul de los dos colores. El tope en ±0,40 está puesto para que los pocos barrios extremos
+  no dejen al resto casi gris; los valores reales van de −0,31 a +0,41.</p>
+</div>
+
+<div class="tarjeta">
+  <h3 class="sans">Probalo: mové la diferencia y mirá el color del barrio</h3>
+  <div class="demo">
+    <svg viewBox="0 0 130 100" role="img" aria-label="Barrio de ejemplo pintado según el valor elegido">
+      <path id="demo-barrio" d="M14,30 L40,8 L78,14 L110,6 L122,40 L104,70 L116,92 L62,86 L30,94 L8,64 Z"
+        stroke="var(--superficie)" stroke-width="2"/>
+    </svg>
+    <div>
+      <label for="demo-valor">Diferencia Estado − combo: <output id="demo-salida">+0,00</output></label>
+      <input id="demo-valor" type="range" min="-0.4" max="0.4" step="0.01" value="0">
+      <p class="nota" id="demo-texto"></p>
+    </div>
+  </div>
+</div>
+
+<div class="tarjeta">
+  <h3 class="sans">Vista «Cuánto gobierna el combo»: un solo color</h3>
+  <div class="escala" id="escala-combo"></div>
+  <div class="escala-rotulos"><span>Poco (0,10)</span><span>Mucho (0,60)</span></div>
+  <p class="nota">Cuando el dato tiene un solo sentido (más o menos), alcanza con un solo color que va de suave a intenso.</p>
+</div>
+
+<div class="tarjeta">
+  <h3 class="sans">Lo que no se encuestó va rayado, no en gris</h3>
+  <div class="muestras">
+    <span class="muestra"><i id="m-gris"></i>Gris: el Estado y el combo empatan</span>
+    <span class="muestra"><svg width="30" height="22" aria-hidden="true"><rect width="28" height="20" x="1" y="1" rx="4" fill="url(#rayado)" stroke="var(--borde)"/></svg>Rayado: sin datos (El Poblado, zonas no residenciales)</span>
+  </div>
+  <p class="nota">Si la falta de datos también fuera gris, se confundiría con un empate. El rayado es un patrón SVG:
+  un cuadradito de 6 píxeles con una línea diagonal que se repite.</p>
+</div>
+
+<h2>Detalles que no se ven</h2>
+<ul>
+  <li><b>Tema oscuro.</b> Las escalas tienen una versión propia para fondo oscuro, con el gris del medio más claro y los extremos más
+  brillantes. No se invierten los colores: se eligen otros. Si cambiás el tema del sistema, la página repinta el mapa.</li>
+  <li><b>Al pasar el cursor</b>, cada barrio muestra su nombre, su comuna y los dos índices, para que el color nunca sea la única forma
+  de leer el dato.</li>
+  <li><b>Azul y rojo</b> se distinguen también con daltonismo, que es más común con el par rojo-verde.</li>
+</ul>
+
+<h2>Para rehacerlo</h2>
+<p>Los datos de origen son públicos: el paquete de los autores en Zenodo y los límites de comunas de la Alcaldía. El mapa se arma con dos programas cortos en Python: uno lee los contornos y los cruza con la encuesta, y otro mete el resultado dentro de la página.</p>
+
+<div class="pie">
+  <p><b>Datos:</b> Blattman, Duncan, Lessing y Tobón, paquete de replicación de «Gang Rule»,
+  <a href="https://zenodo.org/records/10909964">Zenodo 10909964</a>. Límites de comunas: Departamento Administrativo de Planeación de Medellín.</p>
+  <p><a href="index.html">← Volver al informe</a></p>
+</div>
+
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="6" height="6" style="fill:var(--mapa-fondo)"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--texto3)" stroke-width="1.2" opacity=".5"/>
+  </pattern>
+</defs></svg>
+
+<script>
+/* Mismas rampas y mezclas que el mapa del informe */
+const RAMPA = {
+  claro:  {azul:[27,100,190], gris:[228,228,228], rojo:[200,55,50], n0:[253,230,214], n1:[164,58,14]},
+  oscuro: {azul:[51,140,237], gris:[105,105,105], rojo:[235,98,99], n0:[90,55,38],   n1:[244,150,100]},
+};
+const oscuro = () => document.documentElement.dataset.theme === "dark" ||
+  (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+const mezcla = (a, b, t) => "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",") + ")";
+const colorRel = (v, R) => { const t = Math.max(-1, Math.min(1, v / 0.4));
+  return t >= 0 ? mezcla(R.gris, R.azul, t) : mezcla(R.gris, R.rojo, -t); };
+const colorCombo = (v, R) => mezcla(R.n0, R.n1, Math.max(0, Math.min(1, (v - 0.1) / 0.5)));
+const fmt = v => (v > 0 ? "+" : v < 0 ? "−" : "+") + Math.abs(v).toFixed(2).replace(".", ",");
+
+const rango = document.getElementById("demo-valor");
+function pintar(){
+  const R = RAMPA[oscuro() ? "oscuro" : "claro"];
+  document.getElementById("escala-rel").style.background =
+    `linear-gradient(90deg,${colorRel(-0.4,R)},${colorRel(0,R)},${colorRel(0.4,R)})`;
+  document.getElementById("escala-combo").style.background =
+    `linear-gradient(90deg,${colorCombo(0.1,R)},${colorCombo(0.6,R)})`;
+  document.getElementById("m-gris").style.background = colorRel(0, R);
+  const v = parseFloat(rango.value);
+  const c = colorRel(v, R);
+  document.getElementById("demo-barrio").style.fill = c;
+  document.getElementById("demo-salida").textContent = fmt(v);
+  const t = Math.min(1, Math.abs(v) / 0.4);
+  document.getElementById("demo-texto").textContent = v === 0
+    ? `Empatan: gris puro, ${c}.`
+    : `${Math.round(t * 100)} % del camino del gris al ${v > 0 ? "azul (responde más el Estado)" : "rojo (responde más el combo)"}: ${c}.`;
+}
+rango.addEventListener("input", pintar);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", pintar);
+new MutationObserver(pintar).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+pintar();
+</script>
+
+<script>
+/* Regla de la serie: todo enlace abre en una pestaña nueva */
+document.querySelectorAll('a[href]').forEach(a => {
+  if (!a.getAttribute('href').startsWith('#')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+});
+</script>
+</body>
+</html>
